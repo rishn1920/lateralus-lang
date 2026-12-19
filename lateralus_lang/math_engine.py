@@ -780,11 +780,22 @@ def trapezoidal_integrate(
     n: int = 1000,
 ) -> float:
     """Approximate ∫f(x)dx from a to b using the trapezoidal rule."""
-    h = (b - a) / n
+    width = b - a
+    h = width / n
+    if h == 0.0:
+        # Subnormal panel size: h underflows to 0. Compute sample
+        # positions as fractions of the full width (i * width / n may
+        # remain representable even when h does not), then multiply
+        # the weighted mean by the original width with multiplication
+        # before division to avoid underflow.
+        s = 0.5 * (f(a) + f(b))
+        for i in range(1, n):
+            s += f(a + i * width / n)
+        return s / n * width
     s = 0.5 * (f(a) + f(b))
     for i in range(1, n):
         s += f(a + i * h)
-    return s * h
+    return s / n * width
 
 
 def simpson_integrate(
@@ -796,13 +807,22 @@ def simpson_integrate(
     """Approximate ∫f(x)dx from a to b using Simpson's rule."""
     if n % 2 == 1:
         n += 1
-    h = (b - a) / n
+    width = b - a
+    h = width / n
+    if h == 0.0:
+        # Subnormal panel size: same strategy as trapezoidal_integrate.
+        s = f(a) + f(b)
+        for i in range(1, n, 2):
+            s += 4 * f(a + i * width / n)
+        for i in range(2, n, 2):
+            s += 2 * f(a + i * width / n)
+        return s / n * width / 3
     s = f(a) + f(b)
     for i in range(1, n, 2):
         s += 4 * f(a + i * h)
     for i in range(2, n, 2):
         s += 2 * f(a + i * h)
-    return s * h / 3
+    return s / n * width / 3
 
 
 # -----------------------------------------------------------------------------
